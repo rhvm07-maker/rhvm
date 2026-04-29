@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>슈팅 게임 FIX</title>
+<style>
+body{margin:0;overflow:hidden;background:#000}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+
+let player={x:canvas.width/2,y:canvas.height-80,size:30,speed:7};
+let bullets=[];
+let enemies=[];
+let enemyBullets=[];
+let keys={};
+let score=0;
+let firing=false;
+let shootCooldown=0;
+
+window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+window.addEventListener('mousedown',()=>firing=true);
+window.addEventListener('mouseup',()=>firing=false);
+
+function spawnEnemy(){
+  let difficulty=Math.floor(score/50);
+  enemies.push({
+   x:Math.random()*canvas.width,
+   y:-20,
+   size:25+difficulty*2,
+   speed:3+Math.random()*2+difficulty*0.3,
+   hp:1+Math.floor(difficulty/2),
+   shootCooldown:80
+  });
+}
+setInterval(spawnEnemy,400);
+
+function update(){
+  if(keys['a']) player.x-=player.speed;
+  if(keys['d']) player.x+=player.speed;
+  if(keys['w']) player.y-=player.speed;
+  if(keys['s']) player.y+=player.speed;
+
+  player.x=Math.max(0,Math.min(canvas.width-player.size,player.x));
+  player.y=Math.max(0,Math.min(canvas.height-player.size,player.y));
+
+  shootCooldown--;
+  if(firing && shootCooldown<=0){
+   bullets.push({x:player.x+player.size/2-2,y:player.y,size:5,speed:12});
+   shootCooldown=6;
+  }
+
+  bullets.forEach(b=>b.y-=b.speed);
+
+  enemies.forEach(e=>{
+   e.y+=e.speed;
+   e.shootCooldown--;
+   if(e.shootCooldown<=0){
+     enemyBullets.push({x:e.x+e.size/2,y:e.y,size:6,speed:5});
+     e.shootCooldown=80;
+   }
+  });
+
+  enemyBullets.forEach(b=>b.y+=b.speed);
+
+  // 충돌
+  bullets.forEach((b,bi)=>{
+   enemies.forEach((e,ei)=>{
+     if(b.x<e.x+e.size && b.x+b.size>e.x && b.y<e.y+e.size && b.y+b.size>e.y){
+      bullets.splice(bi,1);
+      e.hp--;
+      if(e.hp<=0){
+       enemies.splice(ei,1);
+       score+=10;
+      }
+     }
+   });
+  });
+
+  enemyBullets.forEach(b=>{
+   if(b.x<player.x+player.size && b.x+b.size>player.x && b.y<player.y+player.size && b.y+b.size>player.y){
+     gameOver();
+   }
+  });
+
+  enemies.forEach(e=>{
+   if(e.x<player.x+player.size && e.x+e.size>player.x && e.y<player.y+player.size && e.y+e.size>player.y){
+     gameOver();
+   }
+  });
+
+  bullets=bullets.filter(b=>b.y>-20);
+  enemies=enemies.filter(e=>e.y<canvas.height+20);
+  enemyBullets=enemyBullets.filter(b=>b.y<canvas.height+20);
+
+  score++;
+}
+
+function gameOver(){
+  alert('게임오버! 점수:'+score);
+  location.reload();
+}
+
+function draw(){
+  ctx.fillStyle='black';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  ctx.fillStyle='cyan';
+  ctx.fillRect(player.x,player.y,player.size,player.size);
+
+  ctx.fillStyle='yellow';
+  bullets.forEach(b=>ctx.fillRect(b.x,b.y,b.size,b.size));
+
+  enemies.forEach(e=>{
+   ctx.fillStyle = e.hp>2 ? 'purple' : e.hp>1 ? 'orange' : 'red';
+   ctx.fillRect(e.x,e.y,e.size,e.size);
+  });
+
+  ctx.fillStyle='orange';
+  enemyBullets.forEach(b=>ctx.fillRect(b.x,b.y,b.size,b.size));
+
+  ctx.fillStyle='white';
+  ctx.font='20px Arial';
+  ctx.fillText('Score:'+score,20,40);
+}
+
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
